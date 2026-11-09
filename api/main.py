@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 import rent_core as rc                                   # noqa: E402
 from listing_parser import parse_listing, check_scope    # noqa: E402
+from . import kakao                                      # noqa: E402
 
 DATA = ROOT / "app" / "data"
 KINDS = ["단독다가구", "연립다세대", "오피스텔"]
@@ -220,6 +221,44 @@ def score():
                        "building_rows": S["bscore"].to_dict("records"),
                        "importance": [{"정보": k, "중요도": v} for k, v in imp.items()],
                        "funnel": S["log"].values.tolist()})
+
+
+# ---------------------------------------------------------------
+# 지도·학교까지 도보 시간 (카카오, 키는 서버 .env 의 KAKAO_REST_KEY) — docs/3차피드백_설계.md
+# ---------------------------------------------------------------
+class WalkIn(BaseModel):
+    dong: str
+    jibun: str = Field(..., min_length=1, max_length=20)
+    school: str = "inhatc"
+
+
+@app.get("/api/geo/config")
+def geo_config():
+    """화면이 지도 기능을 켤지 정할 때 쓴다 (키가 없으면 enabled=false)."""
+    return {"enabled": kakao.enabled(),
+            "schools": [{"id": k, "name": v["name"]} for k, v in kakao.SCHOOLS.items()]}
+
+
+@app.post("/api/geo/walk")
+def geo_walk(inp: WalkIn):
+    """매물(동+지번) → 좌표, 학교 좌표, 도보 거리·시간·경로선"""
+    if not kakao.enabled():
+        raise HTTPException(503, "지도 기능이 꺼져 있어요. 서버 .env 에 KAKAO_REST_KEY를 넣어 주세요.")
+    check_dong_kind(inp.dong)
+    if inp.school not in kakao.SCHOOLS:
+        raise HTTPException(400, f"학교는 {', '.join(kakao.SCHOOLS)} 중 하나여야 해요.")
+    jibun = rc.norm_jibun(inp.jibun)
+    if not jibun:
+        raise HTTPException(400, "지번을 넣어 주세요.")
+    try:
+        sch = kakao.school(inp.school)
+        loc = kakao.geocode(kakao.listing_address(inp.dong, jibun))
+        if loc is None:
+            raise HTTPException(404, f"'{inp.dong} {jibun}' 주소를 찾지 못했어요. 지번을 확인해 주세요.")
+        w = kakao.walk(loc, sch)
+    except kakao.KakaoError as e:
+        raise HTTPException(502, str(e))
+    return {"listing": loc, "school": sch, **w}
 
 
 # ---------------------------------------------------------------

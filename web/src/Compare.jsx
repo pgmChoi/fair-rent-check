@@ -1,6 +1,7 @@
-// 탭 2. 북마크 비교 — 저장한 매물을 'AI 예상 중앙값보다 얼마나 싼가' 기준으로 나란히 비교
-import { useState } from "react";
+// 탭 2. 북마크 비교 — 담은 매물 목록 + 두 개를 골라 나란히 비교(피파 선수 비교처럼) + 지도로 보기
+import { useEffect, useState } from "react";
 import { Badge, Notice, positionText } from "./parts.jsx";
+import { MapModal, WalkLine, fetchWalk, meters, minutes } from "./geo.jsx";
 
 const SORTS = {
   gap: { label: "시세 대비 싼 순", key: (b) => b.input.rent - b.r.mid },
@@ -9,9 +10,16 @@ const SORTS = {
   recent: { label: "최근 담은 순", key: (b) => -new Date(b.savedAt).getTime() },
 };
 
-export default function Compare({ bookmarks, onOpen }) {
+const signalColor = (s) => (s === "저렴" ? "var(--cheap)" : s === "비쌈" ? "var(--pricey)" : "var(--ink)");
+
+export default function Compare({ bookmarks, onOpen, geo, school }) {
   const [sort, setSort] = useState("gap");
+  const [picked, setPicked] = useState([]);       // 나란히 비교할 두 개의 id
+  const [mapItem, setMapItem] = useState(null);
   const items = [...bookmarks.items].sort((a, b) => SORTS[sort].key(a) - SORTS[sort].key(b));
+  const ids = new Set(items.map((b) => b.id));
+  const sel = picked.filter((id) => ids.has(id));  // 빼기로 사라진 매물은 선택에서도 제외
+
   if (!items.length) {
     return (
       <div className="empty">
@@ -20,21 +28,30 @@ export default function Compare({ bookmarks, onOpen }) {
       </div>
     );
   }
+
+  const toggle = (id) => setPicked((p) => {
+    const cur = p.filter((x) => ids.has(x));
+    if (cur.includes(id)) return cur.filter((x) => x !== id);
+    return cur.length >= 2 ? [cur[1], id] : [...cur, id];   // 세 번째를 고르면 가장 먼저 고른 것이 빠짐
+  });
+
   // 미끼매물 의심은 '가장 좋은 조건'에서 뺀다
   const candidates = items.filter((b) => !b.r.bait);
   const best = candidates.length > 1
     ? candidates.reduce((a, b) => (b.input.rent - b.r.mid < a.input.rent - a.r.mid ? b : a)).id : null;
-  // 모든 매물을 같은 눈금으로 그리기 위한 범위
   const lo = Math.min(...items.map((b) => Math.min(b.r.lo, b.input.rent))) - 5;
   const hi = Math.max(...items.map((b) => Math.max(b.r.hi, b.input.rent))) + 5;
   const x = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
+  const pair = sel.length === 2 ? sel.map((id) => items.find((b) => b.id === id)) : null;
 
   return (
     <>
       <div className="row" style={{ justifyContent: "space-between", marginTop: 24 }}>
         <div>
-          <div className="h1">담은 매물 {items.length}개 비교</div>
-          <p className="sub" style={{ margin: 0 }}>매물마다 조건(동·면적·건축년도)이 달라서, 월세 금액보다 <b>AI 예상 중앙값과의 차이</b>로 비교하는 게 공정해요.</p>
+          <div className="h1">담은 매물 {items.length}개</div>
+          <p className="sub" style={{ margin: 0 }}>
+            <b>두 개를 체크</b>하면 위에 나란히 비교가 열려요. 매물마다 조건이 달라서 월세 금액보다 <b>AI 예상 중앙값과의 차이</b>로 보는 게 공정해요.
+          </p>
         </div>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="정렬"
           style={{ minHeight: 40, border: "1px solid var(--hairline)", borderRadius: 8, padding: "0 10px" }}>
@@ -42,19 +59,28 @@ export default function Compare({ bookmarks, onOpen }) {
         </select>
       </div>
 
+      {pair ? <Duel a={pair[0]} b={pair[1]} geo={geo} school={school} onClear={() => setPicked([])} onMap={setMapItem} />
+        : <p className="duel-hint">{sel.length === 1 ? "하나 더 체크하면 나란히 비교해요." : "비교할 매물 두 개를 체크해 주세요."}</p>}
+
       <div className="compare">
         {items.map((b) => {
           const gap = b.input.rent - b.r.mid;
           const fee = b.extra.관리비;
+          const on = sel.includes(b.id);
           const info = [b.input.build_year && `${b.input.build_year}년`, b.input.floor && `${b.input.floor}층`,
             b.extra.엘리베이터 && `엘리베이터 ${b.extra.엘리베이터}`, b.extra.주차 && `주차 ${b.extra.주차}`,
             b.extra.입주가능일 && `입주 ${b.extra.입주가능일}`].filter(Boolean).join(" · ");
           return (
-            <div key={b.id} className={`cmp ${b.id === best ? "best" : ""}`}>
+            <div key={b.id} className={`cmp ${b.id === best ? "best" : ""} ${on ? "picked" : ""}`}>
               <div>
+                <label className="pick">
+                  <input type="checkbox" checked={on} onChange={() => toggle(b.id)} />
+                  {on ? `비교 ${sel.indexOf(b.id) + 1}` : "비교 선택"}
+                </label>
                 <Badge signal={b.r.signal} />{b.id === best && <span className="pill">시세 대비 가장 좋음</span>}
                 <h3>{b.input.dong} · {b.input.kind} · {b.input.area}㎡</h3>
                 <div className="meta">{info || "추가 정보 없음"}{b.extra.등록번호 && ` · 등록번호 ${b.extra.등록번호}`}</div>
+                <div className="meta"><WalkLine geo={geo} addr={b.addr} school={school} compact /></div>
                 <input className="memo" value={b.memo || ""} placeholder="메모 (예: 역 가까움, 채광 좋음)"
                   onChange={(e) => bookmarks.rename(b.id, e.target.value)} aria-label="메모" />
               </div>
@@ -66,8 +92,7 @@ export default function Compare({ bookmarks, onOpen }) {
                 <div className="rangebar" style={{ height: 34, margin: "8px 4px 0" }}>
                   <div className="track" style={{ top: 12 }} />
                   <div className="band" style={{ top: 6, height: 14, left: x(b.r.lo), width: `calc(${x(b.r.hi)} - ${x(b.r.lo)})` }} />
-                  <div className="dot" style={{ top: 3, width: 18, height: 18, marginLeft: -9, left: x(b.input.rent),
-                    background: b.r.signal === "저렴" ? "var(--cheap)" : b.r.signal === "비쌈" ? "var(--pricey)" : "var(--ink)" }} />
+                  <div className="dot" style={{ top: 3, width: 18, height: 18, marginLeft: -9, left: x(b.input.rent), background: signalColor(b.r.signal) }} />
                 </div>
                 <div className="meta">
                   AI 범위 {b.r.lo}~{b.r.hi}만 원 · 중앙값보다 <b style={{ color: "var(--ink)" }}>{gap === 0 ? "같음" : `${Math.abs(gap)}만 원 ${gap < 0 ? "쌈" : "비쌈"}`}</b>
@@ -76,6 +101,8 @@ export default function Compare({ bookmarks, onOpen }) {
                 {b.r.bait && <Notice kind="warn">미끼매물 의심 — 방이 실제로 있는지 먼저 확인하세요.</Notice>}
               </div>
               <div className="row" style={{ flexDirection: "column", alignItems: "stretch" }}>
+                {geo?.enabled && <button className="btn ghost small" onClick={() => setMapItem(b)} disabled={!b.addr?.jibun}
+                  title={b.addr?.jibun ? "" : "지번이 없어 지도에 표시할 수 없어요"}>지도로 보기</button>}
                 <button className="btn ghost small" onClick={() => onOpen(b)}>다시 진단</button>
                 <button className="btn ghost small" onClick={() => bookmarks.remove(b.id)}>빼기</button>
               </div>
@@ -86,6 +113,89 @@ export default function Compare({ bookmarks, onOpen }) {
       <p className="sub" style={{ marginTop: 16 }}>
         북마크는 이 브라우저에만 저장돼요(로그인 없음). 다른 기기나 시크릿 창에서는 보이지 않아요. 최대 30개.
       </p>
+      {mapItem && <MapModal geo={geo} item={mapItem} school={school} onClose={() => setMapItem(null)} />}
     </>
   );
+}
+
+// ── 두 매물 나란히 비교 ─────────────────────────────────────────
+// 줄마다 더 나은 쪽에 '▲ 더 좋음' (색만으로 구분하지 않음). better: "low" | "high" | null(표시만)
+function Duel({ a, b, geo, school, onClear, onMap }) {
+  const wa = useWalkTime(geo, a, school), wb = useWalkTime(geo, b, school);
+  const fee = (x) => x.extra.관리비;
+  const gapText = (x) => { const g = x.input.rent - x.r.mid; return g === 0 ? "중앙값과 같음" : `${Math.abs(g)}만 원 ${g < 0 ? "쌈" : "비쌈"}`; };
+  const rows = [
+    { label: "AI 판정", va: <Badge signal={a.r.signal} />, vb: <Badge signal={b.r.signal} /> },
+    { label: "시세 대비 (AI 예상 중앙값)", na: a.input.rent - a.r.mid, nb: b.input.rent - b.r.mid, better: a.r.bait || b.r.bait ? null : "low",
+      va: gapText(a), vb: gapText(b), note: a.r.bait || b.r.bait ? "미끼매물 의심이 있어 우열 표시 안 함" : "" },
+    { label: "보증금 / 월세", va: `${a.input.deposit.toLocaleString()} / ${a.input.rent}만 원`, vb: `${b.input.deposit.toLocaleString()} / ${b.input.rent}만 원` },
+    { label: "월 부담 (월세 + 관리비)", na: fee(a) === undefined ? null : a.input.rent + fee(a), nb: fee(b) === undefined ? null : b.input.rent + fee(b), better: "low",
+      va: fee(a) === undefined ? "관리비 모름" : `${a.input.rent + fee(a)}만 원`, vb: fee(b) === undefined ? "관리비 모름" : `${b.input.rent + fee(b)}만 원` },
+  ];
+  if (geo?.enabled) {
+    rows.push({ label: "학교까지 도보", na: wa?.time_s ?? null, nb: wb?.time_s ?? null, better: "low",
+      va: wa ? `약 ${minutes(wa.time_s)}분 · ${meters(wa.distance_m)}` : (a.addr?.jibun ? "계산 중…" : "지번 없음"),
+      vb: wb ? `약 ${minutes(wb.time_s)}분 · ${meters(wb.distance_m)}` : (b.addr?.jibun ? "계산 중…" : "지번 없음") });
+  }
+  rows.push(
+    { label: "전용면적", na: a.input.area, nb: b.input.area, better: "high", va: `${a.input.area}㎡`, vb: `${b.input.area}㎡` },
+    { label: "준공년도", na: a.input.build_year, nb: b.input.build_year, better: "high", va: a.input.build_year ? `${a.input.build_year}년` : "모름", vb: b.input.build_year ? `${b.input.build_year}년` : "모름" },
+    { label: "주택 유형", va: a.input.kind, vb: b.input.kind },
+    { label: "층", va: a.input.floor ? `${a.input.floor}층` : "모름", vb: b.input.floor ? `${b.input.floor}층` : "모름" },
+    { label: "엘리베이터 / 주차", va: `${a.extra.엘리베이터 ?? "모름"} / ${a.extra.주차 ?? "모름"}`, vb: `${b.extra.엘리베이터 ?? "모름"} / ${b.extra.주차 ?? "모름"}` },
+  );
+  const winner = (r) => {
+    if (!r.better || r.na == null || r.nb == null || r.na === r.nb) return null;
+    return (r.better === "low" ? r.na < r.nb : r.na > r.nb) ? "a" : "b";
+  };
+  const score = rows.reduce((s, r) => { const w = winner(r); if (w) s[w] += 1; return s; }, { a: 0, b: 0 });
+  const title = (x) => `${x.input.dong} · ${x.input.kind} · ${x.input.area}㎡`;
+
+  return (
+    <section className="duel" aria-label="두 매물 나란히 비교">
+      <div className="duel-head">
+        <div className="duel-side">
+          <span className="duel-no">비교 1</span><b>{title(a)}</b><span className="duel-score">더 좋은 항목 {score.a}개</span>
+          {geo?.enabled && <button className="btn ghost small" disabled={!a.addr?.jibun} onClick={() => onMap(a)}>지도로 보기</button>}
+        </div>
+        <div className="duel-vs">VS</div>
+        <div className="duel-side right">
+          <span className="duel-no">비교 2</span><b>{title(b)}</b><span className="duel-score">더 좋은 항목 {score.b}개</span>
+          {geo?.enabled && <button className="btn ghost small" disabled={!b.addr?.jibun} onClick={() => onMap(b)}>지도로 보기</button>}
+        </div>
+      </div>
+      <table className="duel-table">
+        <tbody>
+          {rows.map((r) => {
+            const w = winner(r);
+            return (
+              <tr key={r.label}>
+                <td className={`v ${w === "a" ? "win" : ""}`}>{r.va}{w === "a" && <span className="win-tag">▲ 더 좋음</span>}</td>
+                <th>{r.label}{r.note && <small>{r.note}</small>}</th>
+                <td className={`v right ${w === "b" ? "win" : ""}`}>{w === "b" && <span className="win-tag">▲ 더 좋음</span>}{r.vb}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {(a.r.bait || b.r.bait) && <Notice kind="warn">미끼매물 의심 매물이 있어요 — 가격만 보고 고르지 말고 방이 실제로 있는지 먼저 확인하세요.</Notice>}
+      <div className="row" style={{ justifyContent: "space-between", marginTop: 12 }}>
+        <span className="sub" style={{ margin: 0 }}>층·유형·엘리베이터·주차는 사람마다 기준이 달라서 좋고 나쁨을 표시하지 않아요.</span>
+        <button className="btn ghost small" onClick={onClear}>선택 해제</button>
+      </div>
+    </section>
+  );
+}
+
+function useWalkTime(geo, item, school) {
+  const [w, setW] = useState(null);
+  const dong = item.addr?.dong, jibun = item.addr?.jibun;
+  useEffect(() => {
+    setW(null);
+    if (!geo?.enabled || !jibun) return;
+    let alive = true;
+    fetchWalk(dong, jibun, school).then((x) => alive && setW(x)).catch(() => {});
+    return () => { alive = false; };
+  }, [geo?.enabled, dong, jibun, school]);
+  return w;
 }

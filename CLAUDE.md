@@ -89,8 +89,11 @@ notebooks/01~10_*.py      ← Colab 실험 코드 (08 미끼매물 기준, 09 �
 web/                      ← React 화면 (Vite). src/App.jsx 탭: 진단하기 / 북마크 비교 / 예산으로 찾기 / 예측 성적표
   src/api.js              ← API 부르기 (모든 계산은 서버에서)
   src/bookmarks.js        ← 북마크 = 브라우저 localStorage (로그인 없음, 최대 30개)
+  src/geo.jsx             ← 카카오맵(JS 키는 web/.env.local), 학교 선택(인하공전·인하대), 도보 시간, 지도 팝업
+  src/Compare.jsx         ← 담은 매물 목록 + 두 개 1:1 비교(더 나은 쪽 '▲ 더 좋음')
+api/kakao.py              ← 카카오 REST(주소→좌표, 학교 위치, 도보 경로). 키는 .env의 KAKAO_REST_KEY, 같은 질문은 메모리에 저장
 api/main.py               ← FastAPI 서버. rent_core·listing_parser를 그대로 불러 JSON으로 돌려줌. web/dist가 있으면 화면도 같이 보냄
-tests/                    ← pytest (파서 6개 + API 6개). 바꾼 뒤 python -m pytest tests -q
+tests/                    ← pytest (파서 6 + API 6 + 지도 4, 카카오는 가짜 응답으로 시험). 바꾼 뒤 python -m pytest tests -q
 Dockerfile, .gcloudignore ← Google Cloud Run 배포 (React 빌드 + 파이썬 서버를 한 컨테이너로)
 app/
   listing_parser.py       ← 직방 '더보기' 등 붙여넣은 글자 → 진단 입력값 (정규식, LLM 안 씀)
@@ -140,7 +143,7 @@ app/
 **배포:** Google Cloud(선불 4만 원)·Cloudflare(유료 플랜)·Hugging Face(Docker는 PRO 필요) 모두 막혀 **보류**. 시연은 노트북 로컬 실행(`docs/React_실행과_배포.md` 1-2).
 **성과발표회 판넬(11/4):** 본문 글자 4곳 수정 요청 제출 (Streamlit→React, 건축물대장 적용, 기능 추가, 기대효과).
 
-**교수님 피드백(11/9) — 진행 예정, 상세는 `docs/교수님피드백_대응.md`**
+**교수님 피드백(11/9) — 코드 완료(카카오 키 넣으면 동작), 상세는 `docs/3차피드백_설계.md`, 조사는 `docs/부동산앱_비교.md`**
 1. 지도에 선택한 매물과 학교 표시 + 학교까지 도보 거리·시간
 2. 담은 매물 중 두 개를 골라 나란히 비교(피파 선수 비교처럼), 담은 매물에서 지도 바로가기·학교 도보 거리
 3. 직방·다방 등 부동산 앱이 사용자에게 무엇을 보여주려 하는지 분석 → 우리 목표와의 차이 설명

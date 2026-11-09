@@ -36,7 +36,14 @@ npm run dev          # → http://localhost:5173 접속
 | `OSError: libgomp.so.1` (리눅스/맥) | LightGBM이 쓰는 라이브러리 없음 | 리눅스 `sudo apt install libgomp1`, 맥 `brew install libomp` |
 | `npm` 명령 없음 | Node.js 미설치 | nodejs.org에서 LTS 설치 |
 
-시험: 저장소 맨 위에서 `pip install pytest httpx` 후 `python -m pytest tests -q` → `12 passed`
+시험: 저장소 맨 위에서 `pip install pytest httpx` 후 `python -m pytest tests -q` → `16 passed` (카카오에는 실제로 묻지 않음)
+
+## 1-1. 지도·학교 도보 시간 켜기 (선택)
+
+카카오 키 두 개가 필요하다 → 받는 법은 `docs/3차피드백_설계.md`.
+- `.env.example` → `.env` 로 복사하고 `KAKAO_REST_KEY` 입력 (서버용)
+- `web/.env.example` → `web/.env.local` 로 복사하고 `VITE_KAKAO_JS_KEY` 입력 (지도용)
+- 키가 없어도 앱은 동작한다 (지도·도보 시간만 안 보임). 키를 넣었으면 서버와 화면을 다시 켠다.
 
 ## 1-2. 시연 모드 (터미널 하나, 전시·발표용)
 

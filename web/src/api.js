@@ -20,4 +20,6 @@ export const api = {
   convert: (input) => call("/convert", input),
   recommend: (input) => call("/recommend", input),
   score: () => call("/score"),
+  geoConfig: () => call("/geo/config"),
+  walk: (input) => call("/geo/walk", input),
 };

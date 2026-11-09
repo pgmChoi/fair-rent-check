@@ -21,3 +21,4 @@ web/dist/
 # 카카오 키 (web/.env.local: JavaScript 키)
 *.local
 .env.*
+!.env.example

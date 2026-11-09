@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { api } from "./api.js";
 import { Badge, Checklist, Field, Histogram, Notice, RangeBar, positionText } from "./parts.jsx";
+import { SchoolSection } from "./geo.jsx";
 
 const LABEL = { 동: "동", 유형: "주택 유형", 면적: "전용면적", 보증금: "보증금", 월세: "월세", 층: "층", 건축년도: "건축년도", 지번: "지번" };
 const UNIT = { 면적: "㎡", 보증금: "만 원", 월세: "만 원", 층: "층", 건축년도: "년" };
 const EMPTY = { dong: "용현동", kind: "단독다가구", area: "", deposit: "", rent: "", floor: "", build_year: "", jibun: "" };
 
-export default function Diagnose({ meta, bookmarks, form, setForm, onSaved }) {
+export default function Diagnose({ meta, bookmarks, form, setForm, onSaved, geo, school }) {
   const [paste, setPaste] = useState("");
   const [parsed, setParsed] = useState(null);
   const [result, setResult] = useState(null);     // { input, extra, r }
@@ -31,7 +32,7 @@ export default function Diagnose({ meta, bookmarks, form, setForm, onSaved }) {
         ...(v.월세 !== undefined && { rent: String(v.월세) }),
         ...(v.층 !== undefined && { floor: String(v.층) }),
         ...(v.건축년도 !== undefined && { build_year: String(v.건축년도) }),
-        ...(v.지번 && v.유형 === "연립다세대" && { jibun: v.지번 }),   // 지번은 연립다세대 진단에만 씀
+        ...(v.지번 && { jibun: v.지번 }),   // 지번: 지도·학교 도보 시간(모든 유형) + 건축물대장(연립다세대만)
         extra: p.extra,
       });
     } catch (e) {
@@ -46,8 +47,9 @@ export default function Diagnose({ meta, bookmarks, form, setForm, onSaved }) {
     const input = {
       dong: form.dong, kind: form.kind, area: num(form.area), deposit: num(form.deposit), rent: num(form.rent),
       floor: num(form.floor), build_year: num(form.build_year),
-      jibun: form.kind === "연립다세대" && form.jibun ? form.jibun : null,
+      jibun: form.kind === "연립다세대" && form.jibun ? form.jibun : null,   // 모델(건축물대장)은 연립다세대만
     };
+    const addr = { dong: form.dong, jibun: (form.jibun || "").trim() || null };   // 지도·도보 시간용
     if (input.area === null || input.deposit === null || input.rent === null) {
       setError("전용면적, 보증금, 월세는 꼭 넣어 주세요.");
       return;
@@ -59,7 +61,7 @@ export default function Diagnose({ meta, bookmarks, form, setForm, onSaved }) {
     setBusy(true);
     try {
       const r = await api.diagnose(input);
-      setResult({ input, extra: form.extra || {}, r });
+      setResult({ input, addr, extra: form.extra || {}, r });
       setTimeout(() => document.getElementById("result")?.scrollIntoView({ behavior: "smooth" }), 50);
     } catch (e) {
       setError(e.message);
@@ -69,8 +71,8 @@ export default function Diagnose({ meta, bookmarks, form, setForm, onSaved }) {
   }
 
   function save() {
-    const { input, extra, r } = result;
-    bookmarks.add({ input, extra, r: { signal: r.signal, lo: r.lo, mid: r.mid, hi: r.hi, bait: r.bait, n: r.n, pct: r.pct } });
+    const { input, addr, extra, r } = result;
+    bookmarks.add({ input, addr, extra, r: { signal: r.signal, lo: r.lo, mid: r.mid, hi: r.hi, bait: r.bait, n: r.n, pct: r.pct } });
     onSaved();
   }
 
@@ -119,15 +121,15 @@ export default function Diagnose({ meta, bookmarks, form, setForm, onSaved }) {
           <Field label="준공년도 (선택)" hint="넣으면 더 정확해요">
             <input type="number" inputMode="numeric" value={form.build_year} onChange={set("build_year")} placeholder="예: 2002" />
           </Field>
-          <Field label="지번 (연립다세대만)" hint="건축물대장 반영">
-            <input value={form.jibun} onChange={set("jibun")} placeholder="예: 222-23" disabled={form.kind !== "연립다세대"} />
+          <Field label="지번 (선택)" hint={form.kind === "연립다세대" ? "지도·도보 시간 + 건축물대장 반영" : "지도·학교 도보 시간에 써요"}>
+            <input value={form.jibun} onChange={set("jibun")} placeholder="예: 83-13" />
           </Field>
         </div>
         <button className="btn block" disabled={busy}>{busy ? "진단하는 중..." : "진단하기"}</button>
         {error && <Notice kind="warn">{error}</Notice>}
       </form>
 
-      {result && <Result {...result} meta={meta} saved={bookmarks.has(result)} onSave={save} />}
+      {result && <Result {...result} meta={meta} saved={bookmarks.has(result)} onSave={save} geo={geo} school={school} />}
     </>
   );
 }
@@ -150,7 +152,7 @@ function ParseResult({ p }) {
   );
 }
 
-function Result({ input, extra, r, meta, saved, onSave }) {
+function Result({ input, addr, extra, r, meta, saved, onSave, geo, school }) {
   const { lo, mid, hi, signal } = r;
   const rent = input.rent;
   const verdict = signal === "저렴" ? <>AI 적정 범위의 아래쪽 끝보다 <b>{lo - rent}만 원 낮아요</b>.</>
@@ -223,6 +225,7 @@ function Result({ input, extra, r, meta, saved, onSave }) {
         </div>
       </div>
 
+      <SchoolSection geo={geo} addr={addr} school={school} />
       <Convert key={JSON.stringify(input)} input={input} />
       <details open={r.bait}>
         <summary>계약 전 꼭 확인할 것 4가지</summary>

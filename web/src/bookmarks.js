@@ -23,7 +23,7 @@ export function useBookmarks() {
   }, [items]);
 
   // 같은 매물(등록번호, 없으면 입력값이 같으면)은 새로 추가하지 않고 덮어쓴다
-  const keyOf = (b) => b.extra?.등록번호 || JSON.stringify(b.input);
+  const keyOf = (b) => b.extra?.등록번호 || JSON.stringify([b.input, b.addr?.jibun || null]);
   const add = (b) =>
     setItems((xs) => [{ ...b, id: keyOf(b), savedAt: new Date().toISOString() },
       ...xs.filter((x) => x.id !== keyOf(b))].slice(0, 30));

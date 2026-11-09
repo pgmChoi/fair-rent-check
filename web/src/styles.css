@@ -158,3 +158,43 @@ details > :last-child { margin-bottom: 16px; }
   .panel { padding: 18px; border-radius: 16px; }
   .tabs { gap: 18px; }
 }
+
+/* ── 학교 선택·도보 시간·지도 (11/9 피드백) ── */
+.school-pick { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -8px 0 20px; font-size: 14px; }
+.school-pick > span { color: var(--muted); margin-right: 4px; }
+.school-pick button { border: 1px solid var(--hairline); background: #fff; border-radius: 9999px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+.school-pick button.on { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+.walk { font-size: 14px; color: var(--ink); }
+.walk.muted { color: var(--muted); }
+.walk-big .walk { font-size: 17px; }
+.map { width: 100%; border-radius: 16px; border: 1px solid var(--hairline); background: var(--surface-soft); margin-top: 8px; }
+.map-tag { background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 9999px; white-space: nowrap; }
+.map-tag.school { background: var(--cheap); }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.modal { background: #fff; border-radius: 20px; padding: 20px; width: min(760px, 100%); max-height: 92vh; overflow: auto; box-shadow: var(--shadow); }
+
+/* ── 담은 매물 1:1 비교 ── */
+.pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; margin-right: 8px; cursor: pointer; }
+.pick input { width: 18px; height: 18px; accent-color: var(--ink); }
+.cmp.picked { outline: 2px solid var(--cheap); outline-offset: -1px; }
+.duel-hint { margin: 16px 0 0; padding: 14px 16px; border: 1px dashed var(--hairline); border-radius: 12px; color: var(--muted); font-size: 14px; text-align: center; }
+.duel { margin-top: 16px; border-radius: 20px; box-shadow: var(--shadow); padding: 20px; background: #fff; }
+.duel-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+.duel-side { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.duel-side.right { align-items: flex-end; text-align: right; }
+.duel-no { font-size: 12px; font-weight: 700; color: var(--cheap); }
+.duel-score { font-size: 13px; color: var(--muted); }
+.duel-vs { font-size: 20px; font-weight: 800; color: var(--muted); }
+.duel-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.duel-table th { width: 32%; text-align: center; font-weight: 500; color: var(--muted); padding: 10px 6px; border-bottom: 1px solid var(--hairline-soft); }
+.duel-table th small { display: block; font-size: 11px; }
+.duel-table td.v { width: 34%; padding: 10px 8px; border-bottom: 1px solid var(--hairline-soft); }
+.duel-table td.v.right { text-align: right; }
+.duel-table td.win { background: var(--cheap-bg); font-weight: 700; }
+.win-tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--cheap); margin: 0 6px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .duel { padding: 14px; }
+  .duel-table { font-size: 13px; }
+  .duel-table th { width: 28%; }
+  .win-tag { display: block; margin: 2px 0 0; }
+}
