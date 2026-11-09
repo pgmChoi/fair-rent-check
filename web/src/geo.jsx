@@ -104,7 +104,7 @@ export function MapView({ w, height = 360 }) {
       map.setBounds(b);
     }).catch((e) => alive && setErr(e.message === "no-key"
       ? "지도 키(VITE_KAKAO_JS_KEY)가 없어서 지도는 표시하지 못했어요. 도보 시간은 위에 있어요."
-      : "카카오맵을 불러오지 못했어요. 인터넷 연결과 카카오 앱의 도메인 등록을 확인해 주세요."));
+      : `카카오맵을 불러오지 못했어요. 카카오 앱 [플랫폼 키] → JavaScript 키 → JavaScript SDK 도메인에 지금 주소 ${window.location.origin} 가 정확히 등록돼 있는지 확인해 주세요. (F12 → Console 탭의 빨간 에러도 확인)`));
     return () => { alive = false; };
   }, [w]);
   if (err) return <Notice kind="warn">{err}</Notice>;

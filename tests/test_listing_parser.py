@@ -74,3 +74,12 @@ def test_warnings():
 def test_garbage():
     r = parse_listing("아무 글자나 붙여 넣음")
     assert r["values"] == {} and len(r["missing"]) == 5
+
+
+def test_year_only_build():
+    # 직방이 준공일을 연도만 줄 때 (2026-11-09, 용현동 191-38 매물)
+    t = "전용 20m²\n단일동 2층/4층\n즉시 입주 가능\n다가구주택\n2000. 준공\n미추홀구 용현동 191-38"
+    v = parse_listing(t)["values"]
+    assert v["건축년도"] == 2000 and v["지번"] == "191-38" and v["층"] == 2
+    assert parse_listing("2015년 준공")["values"]["건축년도"] == 2015
+    assert parse_listing("19990301 준공")["values"]["건축년도"] == 1999
