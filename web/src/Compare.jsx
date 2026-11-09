@@ -1,7 +1,18 @@
 // 탭 2. 북마크 비교 (디자인 v2) — 담은 매물 카드 + 두 개를 골라 나란히 비교(피파 선수 비교처럼) + 지도로 보기
 import { useEffect, useState } from "react";
+import { api } from "./api.js";
 import { Badge, Notice, SIG, positionText } from "./parts.jsx";
 import { MapModal, WalkLine, fetchWalk, meters, minutes } from "./geo.jsx";
+
+// 발표·시연용 예시 매물 (가격·면적 등은 예시 값, 주소는 지도 표시용 실제 지번). 진단 결과는 지금 모델로 계산해서 담는다.
+const EXAMPLES = [
+  { input: { dong: "용현동", kind: "단독다가구", area: 23.14, deposit: 300, rent: 52, floor: 3, build_year: 2002, jibun: null },
+    addr: { dong: "용현동", jibun: "83-13" }, extra: { 관리비: 5, 엘리베이터: "없음", 주차: "불가능" } },
+  { input: { dong: "용현동", kind: "연립다세대", area: 19.8, deposit: 500, rent: 40, floor: 3, build_year: 2015, jibun: "80-46" },
+    addr: { dong: "용현동", jibun: "80-46" }, extra: { 관리비: 7, 엘리베이터: "없음", 주차: "가능" } },
+  { input: { dong: "용현동", kind: "연립다세대", area: 18.5, deposit: 1000, rent: 38, floor: 4, build_year: 2023, jibun: "557-3" },
+    addr: { dong: "용현동", jibun: "557-3" }, extra: { 관리비: 8, 엘리베이터: "있음", 주차: "가능" } },
+];
 
 const SORTS = {
   gap: { label: "시세 대비 싼 순", key: (b) => b.input.rent - b.r.mid },
@@ -14,6 +25,19 @@ export default function Compare({ bookmarks, onOpen, geo, school }) {
   const [sort, setSort] = useState("gap");
   const [picked, setPicked] = useState([]);       // 나란히 비교할 두 개의 id (고른 순서)
   const [mapItem, setMapItem] = useState(null);
+  const [exBusy, setExBusy] = useState(false);
+  const [exErr, setExErr] = useState("");
+  const addExamples = async () => {
+    setExBusy(true); setExErr("");
+    try {
+      for (const ex of EXAMPLES) {
+        const r = await api.diagnose(ex.input);
+        bookmarks.add({ ...ex, extra: { ...ex.extra, 예시: true }, memo: "예시 데이터",
+          r: { signal: r.signal, lo: r.lo, mid: r.mid, hi: r.hi, bait: r.bait, n: r.n, pct: r.pct } });
+      }
+    } catch (e) { setExErr(e.message); } finally { setExBusy(false); }
+  };
+  const hasExamples = bookmarks.items.some((b) => b.extra?.예시);
   const items = [...bookmarks.items].sort((a, b) => SORTS[sort].key(a) - SORTS[sort].key(b));
   const ids = new Set(items.map((b) => b.id));
   const sel = picked.filter((id) => ids.has(id));  // 빼기로 사라진 매물은 선택에서도 제외
@@ -25,11 +49,17 @@ export default function Compare({ bookmarks, onOpen, geo, school }) {
         <h1 className="page-title">담은 매물 {items.length}개</h1>
         <p className="page-sub">조건이 다 달라서 월세 금액보다 <b style={{ color: "var(--ink)" }}>AI 예상 중앙값과의 차이</b>로 비교하는 게 공정해요. <b style={{ color: "var(--ink)" }}>두 개를 체크</b>하면 나란히 비교해요.</p>
       </div>
-      {items.length > 0 && (
-        <div className="seg" role="radiogroup" aria-label="정렬">
-          {Object.entries(SORTS).map(([k, v]) => <button key={k} type="button" role="radio" aria-checked={sort === k} className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{v.label}</button>)}
-        </div>
-      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end" }}>
+        <button type="button" className="btn ghost small" disabled={exBusy}
+          onClick={hasExamples ? () => bookmarks.items.filter((b) => b.extra?.예시).forEach((b) => bookmarks.remove(b.id)) : addExamples}>
+          {exBusy ? "예시 담는 중…" : hasExamples ? "예시 매물 빼기" : "+ 예시 매물 3개 담기"}
+        </button>
+        {items.length > 0 && (
+          <div className="seg" role="radiogroup" aria-label="정렬">
+            {Object.entries(SORTS).map(([k, v]) => <button key={k} type="button" role="radio" aria-checked={sort === k} className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{v.label}</button>)}
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -37,6 +67,7 @@ export default function Compare({ bookmarks, onOpen, geo, school }) {
     return (
       <>
         {head}
+        {exErr && <Notice kind="warn">{exErr}</Notice>}
         <div className="empty"><b>아직 담은 매물이 없어요.</b><br />진단하기에서 결과를 본 뒤 <b>☆ 북마크에 담기</b>를 누르면 여기서 나란히 비교할 수 있어요.</div>
       </>
     );
@@ -60,6 +91,7 @@ export default function Compare({ bookmarks, onOpen, geo, school }) {
   return (
     <>
       {head}
+      {exErr && <Notice kind="warn">{exErr}</Notice>}
       {pair ? <Duel a={pair[0]} b={pair[1]} geo={geo} school={school} onClear={() => setPicked([])} onMap={setMapItem} />
         : <p className="duel-hint">{sel.length === 1 ? "하나 더 체크하면 나란히 비교해요." : "비교할 매물 두 개를 체크해 주세요."}</p>}
 
@@ -77,6 +109,7 @@ export default function Compare({ bookmarks, onOpen, geo, school }) {
                 <div className="row" style={{ gap: 6 }}>
                   <Badge signal={b.r.signal} small />
                   {b.id === best && <span className="pill-dark">시세 대비 최고</span>}
+                  {b.extra?.예시 && <span className="pill-ex">예시</span>}
                 </div>
                 <label className="pick">
                   <input type="checkbox" checked={on} onChange={() => toggle(b.id)} />

@@ -1,5 +1,6 @@
 // 지도·학교까지 도보 시간 — 카카오맵(JavaScript 키, web/.env.local) + 서버 /api/geo/walk(REST 키는 서버에만)
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "./api.js";
 import { Notice } from "./parts.jsx";
 
@@ -135,24 +136,32 @@ export function SchoolSection({ geo, addr, school }) {
 }
 
 // 지도 팝업 (비교함의 '지도로 보기')
+// 화면 전체 기준 가운데에 띄우려고 document.body 아래로 그린다(portal).
+// (탭 전환 애니메이션의 transform·filter가 있는 부모 안에 있으면 position:fixed가 그 부모 기준이 되어 위쪽 상자 안에 갇혀 보였음)
 export function MapModal({ geo, item, school, onClose }) {
   const st = useWalk(geo, item?.addr, school);
   useEffect(() => {
     const f = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", f);
-    return () => window.removeEventListener("keydown", f);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";           // 팝업이 떠 있는 동안 뒤 화면 스크롤 막기
+    return () => { window.removeEventListener("keydown", f); document.body.style.overflow = prev; };
   }, [onClose]);
   if (!item) return null;
-  return (
+  const h = Math.round(Math.min(720, Math.max(360, window.innerHeight * 0.68)));
+  return createPortal(
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label="지도로 보기" onClick={(e) => e.stopPropagation()}>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div className="card-title">{item.input.dong} · {item.input.kind} · {item.input.area}㎡ {item.addr?.jibun && `(${item.addr.jibun})`}</div>
-          <button className="btn ghost small" onClick={onClose}>닫기</button>
+        <div className="modal-head">
+          <div>
+            <div className="card-title">{item.input.dong} · {item.input.kind} · {item.input.area}㎡ {item.addr?.jibun && `(${item.addr.jibun})`}</div>
+            <p className="card-sub" style={{ marginTop: 4 }}><WalkLine geo={geo} addr={item.addr} school={school} /></p>
+          </div>
+          <button type="button" className="btn ghost small" onClick={onClose}>닫기</button>
         </div>
-        <p className="sub" style={{ margin: "4px 0 12px" }}><WalkLine geo={geo} addr={item.addr} school={school} /></p>
-        {st.status === "ok" && <MapView w={st.w} height={Math.round(Math.min(640, Math.max(380, window.innerHeight * 0.66)))} />}
+        {st.status === "ok" && <MapView w={st.w} height={h} />}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
