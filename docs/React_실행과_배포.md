@@ -1,4 +1,4 @@
-# React 화면 실행과 Google Cloud Run 배포 (2026-10-28)
+# React 화면 실행과 배포 (최종 수정 2026-11-09)
 
 교수님 피드백("Streamlit은 일반 사용자 서비스에 안 맞음 → React + 구글 클라우드")에 따라 화면을 React로 옮겼다.
 **계산 코드는 하나도 바꾸지 않았다.** `app/rent_core.py`를 FastAPI 서버가 그대로 불러 쓴다.
@@ -11,6 +11,8 @@
 ## 1. 내 컴퓨터에서 실행
 
 준비물: Python 3.13, Node.js 22 (확인: `python --version`, `node -v`)
+
+> Windows PowerShell 기준입니다. `python`이 안 되면 `py`로 바꿔 쓰세요. 아래 명령은 모두 **저장소 맨 위 폴더(fair-rent-check)**에서 시작합니다.
 
 ```bash
 # 터미널 1 — API 서버 (저장소 맨 위 폴더에서)
@@ -36,7 +38,33 @@ npm run dev          # → http://localhost:5173 접속
 
 시험: 저장소 맨 위에서 `pip install pytest httpx` 후 `python -m pytest tests -q` → `12 passed`
 
-## 2. Google Cloud Run 배포
+## 1-2. 시연 모드 (터미널 하나, 전시·발표용)
+
+React를 미리 빌드해 두면 **API 서버 하나가 화면까지 같이 보낸다** (`api/main.py`가 `web/dist`를 찾아서 보냄).
+
+```bash
+cd web
+npm install          # 처음 한 번만
+npm run build        # → web/dist 생성 (화면을 고칠 때마다 다시)
+cd ..
+python -m uvicorn api.main:app --port 8000
+# → http://localhost:8000 접속 (5173 아님)
+```
+
+같은 와이파이의 휴대폰으로 보여 주려면 `--host 0.0.0.0`을 붙이고, 휴대폰에서 `http://<노트북 IP>:8000`으로 접속한다 (Windows 방화벽 허용 창이 뜨면 허용).
+
+## 2. 인터넷 배포 현황 (2026-11-09: 보류)
+
+| 후보 | 결과 | 이유 |
+|---|---|---|
+| Google Cloud Run | 보류 | 체험판 활성화에 **4만 원 선불 결제** 필요 (결제 계정 해지 시 환불) |
+| Cloudflare Containers | 보류 | 파이썬 서버(컨테이너)는 **Workers Paid($5/월)** 플랜에서만 가능 (공식 요금 문서) |
+| Hugging Face Spaces (Docker) | 실패 | 무료 계정은 Docker Space 생성 시 `402 Payment Required` — **PRO 구독 필요** (10/29 직접 확인) |
+| Render 무료 웹 서비스 | 미시도 | 월 750시간 무료, 15분 미사용 시 잠듦. 무료 메모리로 모델 학습이 되는지 확인 필요 |
+
+**지금은 1-2 시연 모드(노트북에서 실행)로 시연한다.** 아래 Cloud Run 절차는 결제가 정해지면 그대로 쓰면 된다. 같은 `Dockerfile`이라 Cloudflare·Render로 가도 코드는 바꾸지 않는다.
+
+### Google Cloud Run 배포 절차 (결제 후)
 
 화면(React 빌드 결과)과 API를 **컨테이너 하나**로 묶어 올린다(`Dockerfile`). 주소가 하나라 CORS 설정이 필요 없다.
 
@@ -69,7 +97,7 @@ gcloud run deploy fair-rent --source . --region asia-northeast3 --allow-unauthen
 
 ## 3. Streamlit은?
 
-`app/app.py`는 **내부 검증용**으로 남긴다(같은 rent_core를 쓰므로 숫자가 같아야 함). Streamlit Community Cloud 배포는 Cloud Run이 뜨면 내린다.
+`app/app.py`는 **내부 검증용**으로 남긴다(같은 rent_core를 쓰므로 숫자가 같아야 함). 일반 사용자용 화면은 React다.
 
 ## 교수님이 물어보실 만한 질문
 
