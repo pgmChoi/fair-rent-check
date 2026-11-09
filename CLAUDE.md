@@ -86,7 +86,7 @@ README.md                 ← GitHub 첫 화면 소개
 팀공유_진행상황.md          ← 사람용 요약
 docs/                     ← 프로젝트 소개(노션용), 화면 캡처
 notebooks/01~10_*.py      ← Colab 실험 코드 (08 미끼매물 기준, 09 예산 추천 검증, 10 부동산원 전환율) ("# %%" 단위로 셀 하나씩)
-web/                      ← React 화면 (Vite). src/App.jsx 탭: 진단하기 / 북마크 비교 / 예산으로 찾기 / 예측 성적표
+web/                      ← React 화면 (Vite). 디자인은 v2 — 기준 파일 `적정월세 AI UX 리디자인/적정월세 리디자인 v2.dc.html` (Pretendard, 바탕 #f6f6f4, 잉크 #111318, 강조 남색 #3d4f91, 신호: 저렴 남색·적정 초록·비쌈 빨강, 미끼 경고는 노란 상자). 색·모양은 web/src/styles.css 맨 위 :root 에서만 고친다. src/App.jsx 탭: 진단하기 / 북마크 비교 / 예산으로 찾기 / 예측 성적표
   src/api.js              ← API 부르기 (모든 계산은 서버에서)
   src/bookmarks.js        ← 북마크 = 브라우저 localStorage (로그인 없음, 최대 30개)
   src/geo.jsx             ← 카카오맵(JS 키는 web/.env.local), 학교 선택(인하공전·인하대), 도보 시간, 지도 팝업

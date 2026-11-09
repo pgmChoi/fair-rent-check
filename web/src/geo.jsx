@@ -35,16 +35,19 @@ export function fetchWalk(dong, jibun, school) {
 export const minutes = (s) => Math.max(1, Math.round(s / 60));
 export const meters = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${m}m`);
 
-// 학교 고르기 (지도 기능이 켜져 있을 때만 보임)
+// 학교 고르기 (지도 기능이 켜져 있을 때만 보임) — 머리(헤더) 오른쪽 작은 전환 버튼
 export function SchoolPicker({ geo, school, setSchool }) {
   if (!geo?.enabled) return null;
+  const short = { inhatc: "인하공전", inha: "인하대" };
   return (
-    <div className="school-pick" role="radiogroup" aria-label="기준 학교">
+    <div className="school-seg">
       <span>기준 학교</span>
-      {geo.schools.map((s) => (
-        <button key={s.id} role="radio" aria-checked={school === s.id}
-          className={school === s.id ? "on" : ""} onClick={() => setSchool(s.id)}>{s.name}</button>
-      ))}
+      <div className="seg" role="radiogroup" aria-label="기준 학교">
+        {geo.schools.map((s) => (
+          <button key={s.id} type="button" role="radio" aria-checked={school === s.id} title={s.name}
+            className={school === s.id ? "on" : ""} onClick={() => setSchool(s.id)}>{short[s.id] || s.name}</button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -77,7 +80,7 @@ export function WalkLine({ geo, addr, school, compact = false }) {
 }
 
 // 지도: 매물·학교 표시 + 도보 경로선
-export function MapView({ w, height = 360 }) {
+export function MapView({ w, height = 480 }) {
   const el = useRef(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -112,17 +115,22 @@ export function MapView({ w, height = 360 }) {
     aria-label={`지도: 매물에서 ${w?.school?.name}까지 도보 경로`} />;
 }
 
-// 진단 결과 아래 "학교까지" 블록 (도보 요약 + 지도)
+// 진단 결과 아래 "학교까지" 카드 (도보 요약 + 큰 지도)
 export function SchoolSection({ geo, addr, school }) {
   const st = useWalk(geo, addr, school);
   if (!geo?.enabled) return null;
   return (
-    <div className="section">
-      <div className="h1">학교까지 얼마나 걸릴까?</div>
-      <p className="sub">카카오 도보 경로 기준이에요. 학교 위치는 캠퍼스 대표 지점이라 정문까지 시간과 다를 수 있어요.</p>
-      <p className="walk-big"><WalkLine geo={geo} addr={addr} school={school} /></p>
-      {st.status === "ok" && <MapView w={st.w} />}
-    </div>
+    <section className="card" style={{ marginTop: 16 }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <div>
+          <div className="card-title">학교까지 얼마나 걸릴까?</div>
+          <p className="card-sub">카카오 도보 경로 기준 · 학교 위치는 캠퍼스 대표 지점이라 정문까지 시간과 다를 수 있어요.</p>
+        </div>
+        {st.status === "ok" && <div className="walk-big">약 {minutes(st.w.time_s)}분 <small>· {meters(st.w.distance_m)} · {st.w.school.name}</small></div>}
+      </div>
+      {st.status !== "ok" && <p className="sub" style={{ marginBottom: 0 }}><WalkLine geo={geo} addr={addr} school={school} /></p>}
+      {st.status === "ok" && <MapView w={st.w} height={Math.round(Math.min(520, Math.max(320, window.innerHeight * 0.6)))} />}
+    </section>
   );
 }
 
@@ -139,11 +147,11 @@ export function MapModal({ geo, item, school, onClose }) {
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label="지도로 보기" onClick={(e) => e.stopPropagation()}>
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <div className="h2">{item.input.dong} · {item.input.kind} · {item.input.area}㎡ {item.addr?.jibun && `(${item.addr.jibun})`}</div>
+          <div className="card-title">{item.input.dong} · {item.input.kind} · {item.input.area}㎡ {item.addr?.jibun && `(${item.addr.jibun})`}</div>
           <button className="btn ghost small" onClick={onClose}>닫기</button>
         </div>
         <p className="sub" style={{ margin: "4px 0 12px" }}><WalkLine geo={geo} addr={item.addr} school={school} /></p>
-        {st.status === "ok" && <MapView w={st.w} height={420} />}
+        {st.status === "ok" && <MapView w={st.w} height={Math.round(Math.min(640, Math.max(380, window.innerHeight * 0.66)))} />}
       </div>
     </div>
   );

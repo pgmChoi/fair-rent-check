@@ -30,5 +30,6 @@ export function useBookmarks() {
   const remove = (id) => setItems((xs) => xs.filter((x) => x.id !== id));
   const rename = (id, memo) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, memo } : x)));
   const has = (b) => items.some((x) => x.id === keyOf(b));
-  return { items, add, remove, rename, has };
+  const toggle = (b) => (has(b) ? remove(keyOf(b)) : add(b));
+  return { items, add, remove, rename, has, toggle };
 }

@@ -1,82 +1,86 @@
-// 탭 3. 예산으로 찾기 — 최근 1년 실제 계약에서 내 예산으로 구하기 쉬웠던 동·유형·면적
-import { useState } from "react";
+// 탭 3. 예산으로 찾기 (디자인 v2) — 슬라이더를 움직이면 바로 다시 계산
+import { useEffect, useState } from "react";
 import { api } from "./api.js";
-import { Field, Notice } from "./parts.jsx";
+import { Chips, Notice, useGrow } from "./parts.jsx";
 
 export default function Budget({ meta }) {
-  const [f, setF] = useState({ max_deposit: 300, max_rent: 35, min_area: 0, kinds: meta.kinds });
+  const [dep, setDep] = useState(300);
+  const [rent, setRent] = useState(35);
+  const [minArea, setMinArea] = useState(0);
+  const [kinds, setKinds] = useState(meta.kinds);
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const toggle = (k) => setF({ ...f, kinds: f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k] });
+  const grow = useGrow();
 
-  async function run(e) {
-    e.preventDefault();
-    setErr("");
-    if (!f.kinds.length) return setErr("주택 유형을 하나 이상 골라 주세요.");
-    try {
-      setRes({ ...(await api.recommend({ ...f, max_deposit: +f.max_deposit, max_rent: +f.max_rent, min_area: +f.min_area })), f: { ...f } });
-    } catch (e2) {
-      setErr(e2.message);
-    }
-  }
+  useEffect(() => {
+    if (!kinds.length) { setRes(null); setErr("주택 유형을 하나 이상 골라 주세요."); return undefined; }
+    const t = setTimeout(() => {
+      api.recommend({ max_deposit: dep, max_rent: rent, min_area: minArea, kinds })
+        .then((x) => { setRes(x); setErr(""); }).catch((e) => setErr(e.message));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [dep, rent, minArea, kinds]);
+
+  const sliders = [
+    ["보증금 최대", dep, setDep, 0, 3000, 50, "만 원"],
+    ["월세 최대 (관리비 제외)", rent, setRent, 10, 80, 1, "만 원"],
+    ["최소 면적", minArea, setMinArea, 0, 30, 1, "㎡"],
+  ];
 
   return (
     <>
-      <form className="panel" onSubmit={run}>
-        <div className="panel-title">내 예산</div>
-        <p className="sub">보증금과 월세 상한을 넣으면, 최근 1년 실제 계약에서 그 예산으로 구하기 쉬웠던 동·유형·면적을 찾아드려요.</p>
-        <div className="grid4">
-          <Field label="보증금 최대 (만 원)"><input type="number" inputMode="numeric" value={f.max_deposit} onChange={set("max_deposit")} /></Field>
-          <Field label="월세 최대 (만 원)"><input type="number" inputMode="numeric" value={f.max_rent} onChange={set("max_rent")} /></Field>
-          <Field label="최소 면적 (㎡, 상관없으면 0)"><input type="number" inputMode="decimal" value={f.min_area} onChange={set("min_area")} /></Field>
-          <Field label="주택 유형">
-            <div className="row">
-              {meta.kinds.map((k) => (
-                <label key={k} className="check" style={{ marginTop: 0, minHeight: 0 }}>
-                  <input type="checkbox" checked={f.kinds.includes(k)} onChange={() => toggle(k)} />{k}
-                </label>
-              ))}
-            </div>
-          </Field>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">BUDGET</div>
+          <h1 className="page-title">예산으로 동네 찾기</h1>
+          <p className="page-sub">최근 1년 실제 계약에서 그 예산으로 구하기 쉬웠던 동·유형·면적을 찾아 드려요.</p>
         </div>
-        <button className="btn block">찾기</button>
-        {err && <Notice kind="warn">{err}</Notice>}
-      </form>
+      </div>
+      <section className="card">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 24 }}>
+          {sliders.map(([label, v, setV, min, max, step, unit]) => (
+            <label key={label} className="slider-l">
+              <span className="slider-top"><span className="label" style={{ margin: 0 }}>{label}</span><span className="v">{v === 0 && unit === "㎡" ? "상관없음" : v.toLocaleString()}{!(v === 0 && unit === "㎡") && <small>{unit}</small>}</span></span>
+              <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))} aria-label={label} />
+            </label>
+          ))}
+        </div>
+        <div className="label" style={{ marginTop: 18 }}>주택 유형</div>
+        <Chips items={meta.kinds} value={kinds} multi onPick={(k) => setKinds(kinds.includes(k) ? kinds.filter((q) => q !== k) : [...kinds, k])} />
+      </section>
 
-      {res && (
-        <div className="section">
-          <div className="h1">보증금 {(+res.f.max_deposit).toLocaleString()}만 원 · 월세 {res.f.max_rent}만 원으로 구하기 쉬운 곳</div>
-          <p className="sub">최근 1년({res.period}) 실제 계약 중 보증금이 예산 이하인 {res.n_pool.toLocaleString()}건 기준</p>
-          {res.rows.length ? (
-            <>
-              <div className="table-wrap">
-                <table className="t">
-                  <thead><tr><th>순위</th><th>동</th><th>유형</th><th>면적</th><th style={{ width: "24%" }}></th>
-                    <th className="num">예산 안 비율</th><th className="num">예산 안/전체</th><th className="num">월세 중앙값</th><th className="num">건축(중앙)</th></tr></thead>
-                  <tbody>
-                    {res.rows.map((r, i) => (
-                      <tr key={i}>
-                        <td>{i + 1}</td><td>{r.동}</td><td>{r.유형}</td><td>{r.면적}</td>
-                        <td><div className="bar" style={{ width: `${r["예산 안 비율"]}%` }} /></td>
-                        <td className="num"><b>{Math.round(r["예산 안 비율"])}%</b></td>
-                        <td className="num">{r["예산 안 계약"]}/{r.계약수}건</td>
-                        <td className="num">{Math.round(r["월세 중앙값"])}</td>
-                        <td className="num">{r["건축년도 중앙값"] ? Math.round(r["건축년도 중앙값"]) : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="sub" style={{ marginTop: 8 }}>예산 안 비율 = 그 조합의 최근 1년 계약 중 월세 {res.f.max_rent}만 원 이하였던 비율 · 계약 10건 이상인 조합만</p>
-              <Notice>
-                <b>실제 매물이 아니라 시세 기준 추천이에요.</b> 과거 데이터로 확인해 보니 다음 6개월에는 평균 약 15%p 낮게 나왔어요(월세가 계속 오르는 중).
-                그래도 추천 조합은 같은 예산의 전체 평균보다 예산 안에 드는 계약이 많았어요(64% vs 45%).
-              </Notice>
-            </>
-          ) : <Notice kind="warn">이 예산으로 최근 1년에 계약된 조합이 없어요. 월세나 보증금 상한을 조금 올려 보세요.</Notice>}
-        </div>
-      )}
+      <div style={{ marginTop: 36 }}>
+        <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.03em" }}>보증금 {dep.toLocaleString()} · 월세 {rent}만 원으로 구하기 쉬운 곳</div>
+        {res && <p className="card-sub" style={{ marginBottom: 16 }}>최근 1년({res.period}) 실제 계약 중 보증금이 예산 이하인 {res.n_pool.toLocaleString()}건 기준 · 계약 10건 이상인 조합만</p>}
+        {err && <Notice kind="warn">{err}</Notice>}
+        {res && (res.rows.length ? (
+          <>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {res.rows.map((r, i) => {
+                const ratio = Math.round(r["예산 안 비율"]);
+                return (
+                  <div key={`${r.동}${r.유형}${r.면적}`} className="rec-row">
+                    <span className={`rank ${i === 0 ? "first" : ""}`}>{i + 1}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>{r.동} · {r.유형}</div>
+                      <div className="meta" style={{ fontSize: 13, color: "var(--muted)" }}>{r.면적} · 중앙값 {Math.round(r["월세 중앙값"])}만 원{r["건축년도 중앙값"] ? ` · ${Math.round(r["건축년도 중앙값"])}년` : ""}</div>
+                    </div>
+                    <div>
+                      <div className="meter accent"><div style={{ width: grow ? `${ratio}%` : 0, transitionDelay: `${i * 80}ms` }} /></div>
+                      <div className="small mono" style={{ marginTop: 5 }}>예산 안 {r["예산 안 계약"]}/{r.계약수}건</div>
+                    </div>
+                    <span className="ratio">{ratio}<small>%</small></span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="notice" style={{ marginTop: 16 }}>
+              <b>실제 매물이 아니라 시세 기준 추천이에요.</b> 과거로 확인해 보니 다음 6개월에는 평균 약 15%p 낮게 나왔어요(월세 상승 중).
+              그래도 추천 조합은 같은 예산 전체 평균보다 예산 안 계약이 많았어요(64% vs 45%).
+            </div>
+          </>
+        ) : <Notice kind="warn">이 예산으로 최근 1년에 계약된 조합이 없어요. 월세나 보증금 상한을 조금 올려 보세요.</Notice>)}
+      </div>
     </>
   );
 }
