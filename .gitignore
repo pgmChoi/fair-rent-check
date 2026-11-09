@@ -17,3 +17,7 @@ Thumbs.db
 # React (web/)
 web/node_modules/
 web/dist/
+
+# 카카오 키 (web/.env.local: JavaScript 키)
+*.local
+.env.*
