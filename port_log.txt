@@ -1,5 +1,0 @@
-﻿[before]
-listener PID 22416 alive=False
-child 3584 python.exe "C:\Users\han_s\AppData\Local\Programs\Python\Python312\python.exe" "-c" "from multiprocessing.spawn import spawn_main; spawn_main(parent_pid=22416, pipe_handle=776)" "--multiprocessing-fork"
-[after]
-
